@@ -1,25 +1,26 @@
 <?php
 
-namespace App\Http\Middleware;
-
-use Closure;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
 
-class Admin
-{
-    public function handle(Request $request, Closure $next): Response
-    {
-        $user = $request->user();
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+        // Percayai proxy hosting (Vercel/Hostinger) agar URL terbaca https
+        $middleware->trustProxies(at: '*');
 
-        if (! $user) {
-            return redirect()->route('login');
-        }
-
-        if (! $user->isAdmin()) {
-            abort(403, 'Anda tidak memiliki akses ke halaman ini.');
-        }
-
-        return $next($request);
-    }
-}
+        $middleware->alias([
+            'admin' => \App\Http\Middleware\Admin::class,
+        ]);
+    })
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+        );
+    })->create();

@@ -20,3 +20,6 @@ return new class extends Migration
         });
     }
 };
+Schedule::command('queue:work --stop-when-empty --tries=3')
+    ->everyMinute()
+    ->withoutOverlapping();
